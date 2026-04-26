@@ -1,0 +1,23 @@
+# Files NOT to send to the Docker build context.
+
+# Local development outputs
+runs/
+data/captured/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ruff_cache/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Git
+.git/
+.github/
+
+# Plans / memory (not part of the env)
+PLAN.md
+.claude/

@@ -158,16 +158,69 @@ Covers, for each env:
 
 ## Docker
 
-```bash
-# from repo root, build the image for any of the three envs
-docker build -f envs/f1_strategist_env/server/Dockerfile -t f1-strategist .
-docker run --rm -p 8000:8000 f1-strategist
+The repo ships a top-level `Dockerfile` that serves any of the three envs (defaults to hierarchical), plus per-env Dockerfiles under `envs/<name>/server/`.
 
-# To bake in a trained driver checkpoint, build with WITH_SB3=1 and bind-mount runs/
+```bash
+# Top-level — picks env via $F1_ENV (defaults to f1_hierarchical_env)
+docker build -t f1-rl .
+docker run --rm -p 7860:7860 f1-rl
+docker run --rm -p 7860:7860 -e F1_ENV=f1_strategist_env f1-rl
+docker run --rm -p 7860:7860 -e F1_ENV=f1_driver_env f1-rl
+
+curl -X POST localhost:7860/reset
+curl localhost:7860/healthz
+
+# Per-env, with stable-baselines3 baked in to load a checkpoint
 docker build --build-arg WITH_SB3=1 -f envs/f1_hierarchical_env/server/Dockerfile -t f1-hier .
-docker run --rm -p 8000:8000 -v "$PWD/runs:/app/runs" \
+docker run --rm -p 7860:7860 -v "$PWD/runs:/app/runs" \
     -e F1_DRIVER_CHECKPOINT=/app/runs/driver/latest.zip \
     f1-hier
+```
+
+## Hugging Face Spaces
+
+Each environment ships as an independently deployable HF Space under [hf_spaces/](hf_spaces/). The deploy helper stages a self-contained directory you can `git push` directly:
+
+```bash
+# 1. Stage the Space into a fresh dir (does NOT include runs/ or data/)
+python -m hf_spaces.deploy --env f1_hierarchical_env --out /tmp/f1_hier_space
+
+# 2. Init + push to your HF Space
+cd /tmp/f1_hier_space
+git init -b main && git add -A && git commit -m "init"
+
+# 3. Create the Space (one-time) and push
+huggingface-cli login
+huggingface-cli repo create f1-hierarchical-env --type space --space_sdk docker -y
+git remote add origin https://huggingface.co/spaces/<your-username>/f1-hierarchical-env
+git push -u origin main
+```
+
+The Space configs already include the YAML frontmatter HF requires (`sdk: docker`, `app_port: 7860`) so the Space won't show a config error. After push, HF builds the Docker image automatically and exposes the OpenEnv `/reset`, `/step`, `/state`, `/healthz` endpoints.
+
+### Troubleshooting Spaces
+
+| Symptom | Fix |
+| --- | --- |
+| "Configuration error" / blank Space | The Space `README.md` must start with `---\n...sdk: docker\napp_port: 7860\n...---`. Use the staged template from `hf_spaces/<env>/README.md`. |
+| Build hangs at "installing scipy" | First build can take 5-10 min on the free CPU tier — that's normal. Subsequent builds are cached. |
+| `ModuleNotFoundError: envs` | The Dockerfile must `COPY envs/ ./envs/` and set `ENV PYTHONPATH=/app`. Already correct in the staged template. |
+| Port 8000 not listening | HF Spaces uses port **7860** (not 8000). All staged Dockerfiles bind to 7860. |
+| Crashes on first request | Check the Space "Logs" tab; `import scipy` failures are caught by the track builder's pure-numpy fallback, but log it via `docker logs <container>` locally first to be sure. |
+
+## Graders (programmatic scoring)
+
+Each environment has a `grader.py` that judges' automated scoring picks up:
+
+```python
+from envs.f1_hierarchical_env.grader import grade
+from envs.f1_hierarchical_env.server.environment import F1HierarchicalEnvironment
+
+env = F1HierarchicalEnvironment()
+def my_policy(obs):
+    return {"ers_mode": 2, "drs_request": 1, "brake_bias": 0.55, "fuel_mix": 1}
+print(grade(env, my_policy, n_laps=3))
+# {'overall_score': 0.82, 'best_lap_s': 39.25, 'completion_rate': 1.0, ...}
 ```
 
 ## License

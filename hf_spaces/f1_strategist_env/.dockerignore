@@ -1,0 +1,10 @@
+runs/
+data/
+__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+.github/
+.idea/
+.vscode/
+PLAN.md
