@@ -7,7 +7,7 @@ sdk: docker
 app_port: 7860
 pinned: false
 license: mit
-short_description: F1 low-level driving RL environment (steer / throttle / brake)
+short_description: F1 low-level driving RL environment
 ---
 
 # F1 Driver — OpenEnv Environment

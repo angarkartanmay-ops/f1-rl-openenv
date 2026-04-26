@@ -7,7 +7,7 @@ sdk: docker
 app_port: 7860
 pinned: false
 license: mit
-short_description: F1 race-engineer RL environment (ERS / DRS / brake-bias / fuel)
+short_description: F1 strategist RL environment
 ---
 
 # F1 Strategist — OpenEnv Environment
